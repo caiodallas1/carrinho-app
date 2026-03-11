@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carrinho Inteligente</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Carrinho">
+<meta name="theme-color" content="#0d0f14">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #161921;
+    --surface2: #1e2330;
+    --surface3: #252b3b;
+    --accent: #00e5a0;
+    --text: #f0f2f7;
+    --muted: #6b7280;
+    --border: rgba(255,255,255,0.07);
+    --danger: #ff4f4f;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; overflow-x: hidden; }
+  body::before { content: ''; position: fixed; inset: 0; background: radial-gradient(ellipse 80% 50% at 20% 20%, rgba(0,229,160,0.05) 0%, transparent 60%), radial-gradient(ellipse 60% 40% at 80% 80%, rgba(255,107,53,0.04) 0%, transparent 60%); pointer-events: none; z-index: 0; }
+  .app { max-width: 480px; margin: 0 auto; min-height: 100vh; position: relative; z-index: 1; display: flex; flex-direction: column; }
+
+  header { padding: 28px 20px 16px; display: flex; align-items: center; justify-content: space-between; }
+  .logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .item-count { background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 6px 14px; font-size: 13px; color: var(--muted); }
+  .item-count strong { color: var(--text); }
+
+  .total-bar { margin: 0 20px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; }
+  .total-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; font-weight: 500; }
+  .total-value { font-family: 'Syne', sans-serif; font-size: 36px; font-weight: 800; color: var(--accent); letter-spacing: -1px; transition: all 0.3s ease; }
+  .total-value.bump { transform: scale(1.05); color: #fff; }
+  .total-info { text-align: right; }
+  .total-items-small { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .add-area { margin: 0 20px 20px; display: flex; gap: 10px; }
+  .btn-photo { flex: 1; background: var(--accent); color: #0d0f14; border: none; border-radius: 16px; padding: 17px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s; }
+  .btn-photo:hover { background: #00ffc0; transform: translateY(-1px); box-shadow: 0 8px 30px rgba(0,229,160,0.3); }
+  .btn-manual { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 16px; padding: 17px 18px; font-family: 'Syne', sans-serif; font-weight: 600; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 7px; transition: all 0.2s; white-space: nowrap; }
+  .btn-manual:hover { border-color: rgba(255,255,255,0.2); background: var(--surface2); }
+
+  .items-section { flex: 1; padding: 0 20px 100px; }
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); font-weight: 500; }
+  .btn-clear { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 10px; padding: 5px 12px; font-size: 11px; cursor: pointer; transition: all 0.2s; }
+  .btn-clear:hover { border-color: rgba(255,80,80,0.4); color: var(--danger); }
+  .items-list { display: flex; flex-direction: column; gap: 10px; }
+
+  .item-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; animation: slideIn 0.3s ease; transition: border-color 0.2s; }
+  .item-card:hover { border-color: rgba(0,229,160,0.2); }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  .item-thumb { width: 50px; height: 50px; border-radius: 12px; flex-shrink: 0; background: var(--surface2); display: flex; align-items: center; justify-content: center; font-size: 22px; overflow: hidden; }
+  .item-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .item-info { flex: 1; min-width: 0; }
+  .item-name { font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 3px; }
+  .item-price-unit { font-size: 12px; color: var(--muted); }
+  .item-price-unit span { color: var(--accent); }
+  .item-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .item-qty-controls { display: flex; align-items: center; gap: 7px; }
+  .qty-btn { width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .qty-btn:hover { background: var(--accent); color: #0d0f14; border-color: var(--accent); }
+  .qty-num { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px; min-width: 20px; text-align: center; }
+  .item-subtotal { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px; }
+  .item-delete { width: 26px; height: 26px; border-radius: 7px; border: none; background: transparent; color: var(--muted); font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .item-delete:hover { background: rgba(255,80,80,0.15); color: var(--danger); }
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
+  .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-text { font-size: 15px; }
+  .empty-sub { font-size: 13px; margin-top: 6px; opacity: 0.6; }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(6px); z-index: 100; display: flex; align-items: flex-end; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 28px 28px 0 0; width: 100%; max-width: 480px; padding: 20px 24px 44px; transform: translateY(100%); transition: transform 0.35s cubic-bezier(0.32,0.72,0,1); max-height: 95vh; overflow-y: auto; }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal-handle { width: 40px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 20px; }
+
+  .modal-tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+  .tab-btn { flex: 1; padding: 11px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .tab-btn.active { background: var(--accent); color: #0d0f14; border-color: var(--accent); font-weight: 700; }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* Photo area */
+  .photo-area { width: 100%; aspect-ratio: 4/3; border: 2px dashed var(--border); border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; overflow: hidden; background: var(--surface2); margin-bottom: 14px; position: relative; }
+  .photo-area:hover { border-color: var(--accent); }
+  .photo-area img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .photo-placeholder { text-align: center; pointer-events: none; }
+  .photo-icon { font-size: 34px; margin-bottom: 8px; }
+  .photo-text { font-size: 14px; color: var(--muted); }
+  .photo-sub { font-size: 11px; color: var(--muted); opacity: 0.6; margin-top: 4px; }
+  input[type="file"] { display: none; }
+
+  .analyzing { display: none; position: absolute; inset: 0; background: rgba(13,15,20,0.88); border-radius: 18px; align-items: center; justify-content: center; flex-direction: column; gap: 10px; z-index: 2; }
+  .analyzing.show { display: flex; }
+  .spinner { width: 34px; height: 34px; border: 3px solid rgba(0,229,160,0.2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .analyzing-text { font-size: 13px; color: var(--accent); font-weight: 500; }
+  .analyzing-sub { font-size: 11px; color: var(--muted); }
+
+  /* AI result */
+  .ai-result { display: none; background: var(--surface2); border: 1px solid rgba(0,229,160,0.2); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; }
+  .ai-result.show { display: block; }
+  .ai-result-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--accent); font-weight: 600; margin-bottom: 8px; }
+  .ai-result-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .ai-result-name { font-size: 15px; font-weight: 500; flex: 1; line-height: 1.3; }
+  .ai-result-price { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 22px; color: var(--accent); white-space: nowrap; }
+  .ai-result-note { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .ai-edit-btn { background: none; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); padding: 5px 11px; font-size: 11px; cursor: pointer; transition: all 0.2s; margin-top: 8px; }
+  .ai-edit-btn:hover { border-color: rgba(255,255,255,0.2); color: var(--text); }
+
+  .retake-btn { width: 100%; background: var(--surface2); border: 1px solid var(--border); color: var(--muted); border-radius: 12px; padding: 11px; font-size: 13px; cursor: pointer; margin-bottom: 12px; transition: all 0.2s; display: none; }
+  .retake-btn.show { display: block; }
+  .retake-btn:hover { border-color: rgba(255,255,255,0.15); color: var(--text); }
+
+  /* Edit fields */
+  .edit-fields { display: none; }
+  .edit-fields.show { display: block; }
+
+  /* Form */
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); font-weight: 500; }
+  .field input { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 13px 14px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 15px; outline: none; transition: border-color 0.2s; width: 100%; }
+  .field input:focus { border-color: var(--accent); }
+  .field input::placeholder { color: var(--muted); }
+  .field input.error { border-color: var(--danger); }
+  .field-full { grid-column: 1 / -1; }
+
+  .qty-row { display: flex; align-items: center; gap: 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 16px; margin-bottom: 12px; }
+  .qty-row-label { font-size: 14px; color: var(--muted); flex: 1; }
+  .qty-row-controls { display: flex; align-items: center; gap: 12px; }
+  .qty-row-btn { width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface3); color: var(--text); font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .qty-row-btn:hover { background: var(--accent); color: #0d0f14; border-color: var(--accent); }
+  .qty-row-num { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 18px; min-width: 28px; text-align: center; }
+
+  .btn-confirm { width: 100%; background: var(--accent); color: #0d0f14; border: none; border-radius: 14px; padding: 17px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px; cursor: pointer; margin-top: 4px; transition: all 0.2s; }
+  .btn-confirm:hover { background: #00ffc0; transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,229,160,0.3); }
+  .btn-confirm:disabled { opacity: 0.35; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  .toast { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(80px); background: #1e1515; border: 1px solid rgba(255,79,79,0.3); color: #ff9999; border-radius: 12px; padding: 12px 20px; font-size: 13px; z-index: 999; transition: transform 0.3s ease; white-space: nowrap; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">carrin<span>ho</span></div>
+    <div class="item-count"><strong id="count">0</strong> itens</div>
+  </header>
+
+  <div class="total-bar">
+    <div>
+      <div class="total-label">Total estimado</div>
+      <div class="total-value" id="total">R$ 0,00</div>
+    </div>
+    <div class="total-info">
+      <div style="font-size:28px">🛒</div>
+      <div class="total-items-small" id="qty-total">0 unidades</div>
+    </div>
+  </div>
+
+  <div class="add-area">
+    <button class="btn-photo" onclick="openModal('photo')">📷 Fotografar item</button>
+    <button class="btn-manual" onclick="openModal('manual')">✏️ Manual</button>
+  </div>
+
+  <div class="items-section">
+    <div class="section-header">
+      <div class="section-title">Itens no carrinho</div>
+      <button class="btn-clear" id="btn-clear" style="display:none" onclick="clearAll()">Limpar tudo</button>
+    </div>
+    <div class="items-list" id="items-list">
+      <div class="empty-state">
+        <div class="empty-icon">🛍️</div>
+        <div class="empty-text">Carrinho vazio</div>
+        <div class="empty-sub">Fotografe ou adicione um produto manualmente</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-tabs">
+      <button class="tab-btn active" id="tab-photo" onclick="switchTab('photo')">📷 Foto + IA</button>
+      <button class="tab-btn" id="tab-manual" onclick="switchTab('manual')">✏️ Manual</button>
+    </div>
+
+    <!-- FOTO TAB -->
+    <div class="tab-content active" id="content-photo">
+      <label for="file-input">
+        <div class="photo-area" id="photo-area">
+          <div class="photo-placeholder" id="photo-placeholder">
+            <div class="photo-icon">📸</div>
+            <div class="photo-text">Fotografe a embalagem ou etiqueta</div>
+            <div class="photo-sub">A IA lê nome e preço automaticamente</div>
+          </div>
+          <div class="analyzing" id="analyzing">
+            <div class="spinner"></div>
+            <div class="analyzing-text">Lendo produto...</div>
+            <div class="analyzing-sub">identificando nome e preço</div>
+          </div>
+        </div>
+      </label>
+      <input type="file" id="file-input" accept="image/*" capture="environment" onchange="handlePhoto(event)">
+
+      <button class="retake-btn" id="retake-btn" onclick="retakePhoto()">🔄 Tirar outra foto</button>
+
+      <!-- AI result card -->
+      <div class="ai-result" id="ai-result">
+        <div class="ai-result-label">✨ IA identificou</div>
+        <div class="ai-result-row">
+          <div class="ai-result-name" id="ai-name">—</div>
+          <div class="ai-result-price" id="ai-price">—</div>
+        </div>
+        <div class="ai-result-note" id="ai-note"></div>
+        <button class="ai-edit-btn" id="ai-edit-btn" onclick="toggleEdit()">✏️ Corrigir informações</button>
+      </div>
+
+      <!-- Campos de edição -->
+      <div class="edit-fields" id="edit-fields">
+        <div class="form-row">
+          <div class="field field-full">
+            <label>Nome do produto</label>
+            <input type="text" id="photo-name" placeholder="Ex: Nescafé Tradição 500g" />
+          </div>
+          <div class="field">
+            <label>Preço (R$)</label>
+            <input type="number" id="photo-price" placeholder="0,00" step="0.01" min="0" />
+          </div>
+          <div class="field">
+            <label>Qtd neste campo</label>
+            <input type="number" id="photo-qty-field" placeholder="1" min="1" value="1" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Qty control (modo normal) -->
+      <div class="qty-row" id="photo-qty-row" style="display:none">
+        <span class="qty-row-label">Quantidade</span>
+        <div class="qty-row-controls">
+          <button class="qty-row-btn" onclick="changeModalQty(-1)">−</button>
+          <span class="qty-row-num" id="modal-qty">1</span>
+          <button class="qty-row-btn" onclick="changeModalQty(1)">+</button>
+        </div>
+      </div>
+
+      <button class="btn-confirm" id="photo-confirm" onclick="addFromPhoto()" disabled>
+        Adicionar ao carrinho
+      </button>
+    </div>
+
+    <!-- MANUAL TAB -->
+    <div class="tab-content" id="content-manual">
+      <div class="form-row">
+        <div class="field field-full">
+          <label>Nome do produto</label>
+          <input type="text" id="manual-name" placeholder="Ex: Arroz Tio João 5kg" />
+        </div>
+        <div class="field">
+          <label>Preço (R$)</label>
+          <input type="number" id="manual-price" placeholder="0,00" step="0.01" min="0" />
+        </div>
+        <div class="field">
+          <label>Quantidade</label>
+          <input type="number" id="manual-qty" placeholder="1" min="1" value="1" />
+        </div>
+      </div>
+      <button class="btn-confirm" onclick="addManual()">Adicionar ao carrinho</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  let items = [];
+  let currentPhoto = null;
+  let modalQty = 1;
+  let aiData = null;
+  let isEditing = false;
+
+  function openModal(tab) {
+    resetPhotoTab();
+    document.getElementById('modal').classList.add('open');
+    switchTab(tab || 'photo');
+    if (tab === 'manual') setTimeout(() => document.getElementById('manual-name').focus(), 400);
+  }
+
+  function closeModal() { document.getElementById('modal').classList.remove('open'); }
+  function handleOverlayClick(e) { if (e.target === document.getElementById('modal')) closeModal(); }
+
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    document.getElementById('content-' + tab).classList.add('active');
+  }
+
+  function resetPhotoTab() {
+    currentPhoto = null; aiData = null; modalQty = 1; isEditing = false;
+    const pa = document.getElementById('photo-area');
+    const img = pa.querySelector('img');
+    if (img) img.remove();
+    document.getElementById('photo-placeholder').style.display = '';
+    document.getElementById('analyzing').classList.remove('show');
+    document.getElementById('ai-result').classList.remove('show');
+    document.getElementById('edit-fields').classList.remove('show');
+    document.getElementById('photo-qty-row').style.display = 'none';
+    document.getElementById('retake-btn').classList.remove('show');
+    document.getElementById('photo-confirm').disabled = true;
+    document.getElementById('modal-qty').textContent = '1';
+    document.getElementById('photo-name').value = '';
+    document.getElementById('photo-price').value = '';
+    document.getElementById('photo-qty-field').value = '1';
+  }
+
+  async function handlePhoto(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    event.target.value = '';
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      currentPhoto = e.target.result;
+
+      const pa = document.getElementById('photo-area');
+      const old = pa.querySelector('img');
+      if (old) old.remove();
+      const img = document.createElement('img');
+      img.src = currentPhoto;
+      pa.appendChild(img);
+      document.getElementById('photo-placeholder').style.display = 'none';
+
+      // Reset previous result
+      document.getElementById('ai-result').classList.remove('show');
+      document.getElementById('edit-fields').classList.remove('show');
+      document.getElementById('photo-qty-row').style.display = 'none';
+      document.getElementById('retake-btn').classList.remove('show');
+      document.getElementById('photo-confirm').disabled = true;
+      isEditing = false;
+
+      document.getElementById('analyzing').classList.add('show');
+
+      try {
+        const base64 = currentPhoto.split(',')[1];
+        const mediaType = file.type || 'image/jpeg';
+
+        const res = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: "claude-sonnet-4-20250514",
+            max_tokens: 500,
+            messages: [{
+              role: "user",
+              content: [
+                { type: "image", source: { type: "base64", media_type: mediaType, data: base64 } },
+                { type: "text", text: `Analise esta imagem de produto de supermercado com atenção máxima.
+
+Sua tarefa:
+1. Identificar o NOME completo do produto (marca + tipo + peso/volume se visível)
+2. Encontrar o PREÇO em reais — verifique TODA a imagem: etiquetas de gondola, adesivos, tags, qualquer número com "R$" ou formato de preço
+
+Responda SOMENTE com JSON puro, sem markdown:
+{"nome":"Nome do produto","preco":0.00,"preco_lido":true,"confianca":"alta|media|baixa","nota":""}
+
+Regras:
+- nome: em português, ex: "Nescafé Tradição 500g", "Leite Piracanjuba Integral 1L"
+- preco: número decimal em reais. Se houver etiqueta, leia com precisão máxima. Se não houver, estime
+- preco_lido: true se há etiqueta/tag de preço visível, false se é estimativa
+- confianca: "alta" = etiqueta clara, "media" = parcialmente legível, "baixa" = sem etiqueta
+- nota: observação curta se necessário, senão ""` }
+              ]
+            }]
+          })
+        });
+
+        const data = await res.json();
+        const raw = data.content?.[0]?.text || '{}';
+        let parsed;
+        try { parsed = JSON.parse(raw.replace(/```json|```/g, '').trim()); }
+        catch { parsed = { nome: '', preco: 0, preco_lido: false, confianca: 'baixa', nota: '' }; }
+
+        aiData = { name: parsed.nome || '', price: parsed.preco || 0 };
+        document.getElementById('photo-name').value = aiData.name;
+        document.getElementById('photo-price').value = aiData.price > 0 ? aiData.price.toFixed(2) : '';
+
+        document.getElementById('ai-name').textContent = aiData.name || 'Produto não identificado';
+        document.getElementById('ai-price').textContent = aiData.price > 0
+          ? `R$ ${aiData.price.toFixed(2).replace('.', ',')}`
+          : '—';
+
+        const conf = parsed.confianca;
+        let note = parsed.preco_lido
+          ? (conf === 'alta' ? '✅ Preço lido da etiqueta' : conf === 'media' ? '⚠️ Etiqueta parcialmente legível — confira' : '⚠️ Preço estimado — confira a etiqueta')
+          : '💡 Sem etiqueta visível — preço estimado';
+        if (parsed.nota) note += ' · ' + parsed.nota;
+        document.getElementById('ai-note').textContent = note;
+
+        document.getElementById('ai-result').classList.add('show');
+        document.getElementById('photo-qty-row').style.display = 'flex';
+        document.getElementById('retake-btn').classList.add('show');
+        document.getElementById('photo-confirm').disabled = false;
+
+      } catch (err) {
+        showToast('Erro ao analisar. Tente novamente.');
+        document.getElementById('retake-btn').classList.add('show');
+      } finally {
+        document.getElementById('analyzing').classList.remove('show');
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function retakePhoto() {
+    const pa = document.getElementById('photo-area');
+    const img = pa.querySelector('img');
+    if (img) img.remove();
+    document.getElementById('photo-placeholder').style.display = '';
+    document.getElementById('ai-result').classList.remove('show');
+    document.getElementById('edit-fields').classList.remove('show');
+    document.getElementById('photo-qty-row').style.display = 'none';
+    document.getElementById('retake-btn').classList.remove('show');
+    document.getElementById('photo-confirm').disabled = true;
+    isEditing = false; aiData = null;
+    document.getElementById('file-input').click();
+  }
+
+  function toggleEdit() {
+    isEditing = !isEditing;
+    document.getElementById('edit-fields').classList.toggle('show', isEditing);
+    document.getElementById('photo-qty-row').style.display = isEditing ? 'none' : 'flex';
+    document.getElementById('ai-edit-btn').textContent = isEditing ? '↩ Usar resultado da IA' : '✏️ Corrigir informações';
+    if (isEditing) setTimeout(() => document.getElementById('photo-name').focus(), 100);
+  }
+
+  function changeModalQty(d) {
+    modalQty = Math.max(1, modalQty + d);
+    document.getElementById('modal-qty').textContent = modalQty;
+  }
+
+  function addFromPhoto() {
+    let name, price, qty;
+    if (isEditing) {
+      name = document.getElementById('photo-name').value.trim();
+      price = parseFloat(document.getElementById('photo-price').value) || 0;
+      qty = parseInt(document.getElementById('photo-qty-field').value) || 1;
+    } else {
+      name = aiData?.name || '';
+      price = aiData?.price || 0;
+      qty = modalQty;
+    }
+    if (!name) {
+      if (!isEditing) toggleEdit();
+      setTimeout(() => { document.getElementById('photo-name').classList.add('error'); document.getElementById('photo-name').focus(); setTimeout(() => document.getElementById('photo-name').classList.remove('error'), 1500); }, 150);
+      showToast('Informe o nome do produto');
+      return;
+    }
+    pushItem({ name, price, qty, photo: currentPhoto });
+    closeModal();
+  }
+
+  function addManual() {
+    const name = document.getElementById('manual-name').value.trim();
+    const price = parseFloat(document.getElementById('manual-price').value) || 0;
+    const qty = parseInt(document.getElementById('manual-qty').value) || 1;
+    if (!name) {
+      document.getElementById('manual-name').classList.add('error');
+      setTimeout(() => document.getElementById('manual-name').classList.remove('error'), 1500);
+      showToast('Informe o nome do produto');
+      return;
+    }
+    pushItem({ name, price, qty, photo: null });
+    document.getElementById('manual-name').value = '';
+    document.getElementById('manual-price').value = '';
+    document.getElementById('manual-qty').value = '1';
+    closeModal();
+  }
+
+  function pushItem({ name, price, qty, photo }) {
+    items.push({ id: Date.now(), name, price, qty, photo });
+    renderItems(); updateTotal();
+  }
+
+  function renderItems() {
+    const list = document.getElementById('items-list');
+    document.getElementById('btn-clear').style.display = items.length ? 'block' : 'none';
+    if (!items.length) {
+      list.innerHTML = `<div class="empty-state"><div class="empty-icon">🛍️</div><div class="empty-text">Carrinho vazio</div><div class="empty-sub">Fotografe ou adicione um produto manualmente</div></div>`;
+      return;
+    }
+    list.innerHTML = items.map(it => `
+      <div class="item-card" id="card-${it.id}">
+        <div class="item-thumb">${it.photo ? `<img src="${it.photo}" />` : getEmoji(it.name)}</div>
+        <div class="item-info">
+          <div class="item-name">${it.name}</div>
+          <div class="item-price-unit"><span>R$ ${it.price.toFixed(2).replace('.',',')}</span> / un</div>
+        </div>
+        <div class="item-right">
+          <div class="item-qty-controls">
+            <button class="qty-btn" onclick="changeQty(${it.id},-1)">−</button>
+            <span class="qty-num">${it.qty}</span>
+            <button class="qty-btn" onclick="changeQty(${it.id},1)">+</button>
+          </div>
+          <div class="item-subtotal">R$ ${(it.price*it.qty).toFixed(2).replace('.',',')}</div>
+        </div>
+        <button class="item-delete" onclick="removeItem(${it.id})">✕</button>
+      </div>`).join('');
+  }
+
+  function changeQty(id, d) {
+    const it = items.find(i => i.id === id);
+    if (it) { it.qty = Math.max(1, it.qty + d); renderItems(); updateTotal(); }
+  }
+  function removeItem(id) { items = items.filter(i => i.id !== id); renderItems(); updateTotal(); }
+  function clearAll() { items = []; renderItems(); updateTotal(); }
+
+  function updateTotal() {
+    const total = items.reduce((s, i) => s + i.price * i.qty, 0);
+    const qty = items.reduce((s, i) => s + i.qty, 0);
+    const el = document.getElementById('total');
+    el.textContent = `R$ ${total.toFixed(2).replace('.', ',')}`;
+    el.classList.add('bump'); setTimeout(() => el.classList.remove('bump'), 300);
+    document.getElementById('count').textContent = items.length;
+    document.getElementById('qty-total').textContent = `${qty} unidade${qty !== 1 ? 's' : ''}`;
+  }
+
+  function getEmoji(n) {
+    n = n.toLowerCase();
+    if (/leite|iogurte|queijo|manteiga/.test(n)) return '🥛';
+    if (/carne|frango|peixe|atum/.test(n)) return '🥩';
+    if (/pão|biscoito|bolacha|bolo/.test(n)) return '🍞';
+    if (/fruta|maçã|banana|laranja/.test(n)) return '🍎';
+    if (/verdura|alface|tomate|cenoura/.test(n)) return '🥬';
+    if (/cerveja|vinho|suco|refrigerante|água/.test(n)) return '🥤';
+    if (/café|chá/.test(n)) return '☕';
+    if (/arroz|feijão|macarrão|farinha/.test(n)) return '🍚';
+    if (/sabão|detergente|limpeza/.test(n)) return '🧴';
+    if (/chocolate|doce|sorvete/.test(n)) return '🍫';
+    if (/ovo/.test(n)) return '🥚';
+    if (/óleo|azeite/.test(n)) return '🫙';
+    return '🛒';
+  }
+
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));
+  }
+</script>
+</body>
+</html>
